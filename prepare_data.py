@@ -7,8 +7,11 @@ the self-contained index.html dashboard.
 
 import os
 import io
+import re
 import json
 import base64
+import html as html_lib
+from html.parser import HTMLParser
 import pandas as pd
 from fontTools import subset
 from fontTools.ttLib import TTFont
@@ -33,6 +36,14 @@ TARGET_CATEGORIES = [
 BENCHMARK_ROW = 'All Items'
 ALL_11_ROWS = [BENCHMARK_ROW] + TARGET_CATEGORIES
 
+# Short display labels for row names and chips. Data keys and tooltips keep the
+# official SingStat names. Only names that would wrap in the category column of
+# the 12-column view at 1440px are shortened.
+DISPLAY_LABELS = {
+    'Miscellaneous Goods & Services': 'Misc. Goods & Services',
+    'Household Durables & Services': 'Household Durables & Svcs.',
+}
+
 MONTH_NAMES = {
     'Jan': 'January', 'Feb': 'February', 'Mar': 'March', 'Apr': 'April',
     'May': 'May', 'Jun': 'June', 'Jul': 'July', 'Aug': 'August',
@@ -47,7 +58,7 @@ def parse_month_col(col_name):
     m_num = m_order.index(m_abbr) + 1
     return year, m_num, m_abbr
 
-def prepare_cpi_data_and_fonts():
+def prepare_cpi_data():
     if not os.path.exists(CSV_PATH):
         raise FileNotFoundError(f"Source file not found: {CSV_PATH}")
 
@@ -164,74 +175,163 @@ def prepare_cpi_data_and_fonts():
         'metadata': metadata,
         'benchmark': BENCHMARK_ROW,
         'categories': TARGET_CATEGORIES,
+        'displayLabels': {k: DISPLAY_LABELS.get(k, k) for k in ALL_11_ROWS},
         'series': series_data
     }
 
-    # 5. Build full character set automatically from all text on page
-    collected_texts = [
-        "Which everyday costs have risen fastest since a given year?",
-        metadata['subtitle'],
-        "START YEAR",
-        metadata['endpointTag'],
-        "CATEGORIES", "Select all", "Clear all", "·",
-        "Average price change per year",
-        "≤0%", "0–2%", "2–4%", "4–6%", "6–8%", ">8%",
-        "Category", "Total change since 2021",
-        "Total change", "since",
-        metadata['footnoteSubyear'],
-        metadata['overlapNote'],
-        metadata['earlyDataNote'],
-        "Select at least one category to compare it with All Items.",
-        metadata['footerText'],
-        "CPI (2024 = 100):", "to", "About", "a year over", "years", "period", "average to the 12 months ending", "Trailing 12-month window", "months elapsed",
-        "+0.0%", "-0.0%", "0.0%",
-        "&", "=", "≤", ">", ";", "~", "?", "!", "@", "#", "$", "%", "^", "*", "(", ")", "_", "+", "-", "/", ",", ".", ":", "'", '"', "“", "”", "’", "–", "—", "−", "†", "·"
-    ]
-    # Add all category and benchmark names
-    collected_texts.extend(ALL_11_ROWS)
-    # Add years
-    for y in range(start_year, latest_year + 1):
-        collected_texts.append(str(y))
+    return payload
 
-    full_text_sample = " ".join(collected_texts)
-    charset_set = set(full_text_sample)
-    # Add standard ASCII alphanumerics to guarantee full coverage
-    for c in "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz":
-        charset_set.add(c)
 
-    charset_string = "".join(sorted(list(charset_set)))
+# -------------------------------------------------------------
+# FONT COVERAGE: characters are collected by scanning the finished page
+# (text nodes, visible attributes, every string literal in the inline script,
+# and every key/value/number in the embedded JSON), never from a typed list.
+# -------------------------------------------------------------
+class _PageScanner(HTMLParser):
+    VISIBLE_ATTRS = ('aria-label', 'title', 'alt', 'placeholder', 'value')
+    GELASIO_CLASSES = ('main-title', 'selected-year-display')
 
-    # Verify coverage against font files
-    gelasio_bold_path = os.path.join(FONTS_DIR, 'Gelasio', 'static', 'Gelasio-Bold.ttf')
-    inter_reg_path = os.path.join(FONTS_DIR, 'Inter', 'static', 'Inter_18pt-Regular.ttf')
-    inter_bold_path = os.path.join(FONTS_DIR, 'Inter', 'static', 'Inter_18pt-Bold.ttf')
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.text, self.gelasio_text, self.scripts = [], [], []
+        self._raw = None          # 'style' / 'script' while inside one
+        self._script_type = None
+        self._gelasio_depth = 0   # >0 while inside a Gelasio-styled element
 
-    for p in [gelasio_bold_path, inter_reg_path, inter_bold_path]:
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in ('style', 'script'):
+            self._raw, self._script_type = tag, a.get('type')
+        classes = (a.get('class') or '').split()
+        if self._gelasio_depth or any(c in self.GELASIO_CLASSES for c in classes):
+            self._gelasio_depth += 1
+        for k in self.VISIBLE_ATTRS:
+            if a.get(k):
+                self.text.append(a[k])
+
+    def handle_endtag(self, tag):
+        if tag in ('style', 'script'):
+            self._raw = None
+        if self._gelasio_depth:
+            self._gelasio_depth -= 1
+
+    def handle_data(self, data):
+        if self._raw == 'style':
+            return
+        if self._raw == 'script':
+            self.scripts.append((self._script_type, data))
+            return
+        self.text.append(data)
+        if self._gelasio_depth:
+            self.gelasio_text.append(data)
+
+
+def _js_string_literals(src):
+    """Return the text of every '...', "..." and `...` literal in JS source,
+    including literals nested inside ${...} template expressions. Comments are skipped."""
+    out, n = [], len(src)
+
+    def scan_code(i, stop_at_brace=False):
+        depth = 0
+        while i < n:
+            c = src[i]
+            if c in '\'"':
+                j, buf = i + 1, []
+                while src[j] != c:
+                    if src[j] == '\\':
+                        buf.append(src[j + 1]); j += 2; continue
+                    buf.append(src[j]); j += 1
+                out.append(''.join(buf)); i = j + 1; continue
+            if c == '`':
+                i = scan_template(i + 1); continue
+            if src.startswith('//', i):
+                j = src.find('\n', i); i = n if j < 0 else j; continue
+            if src.startswith('/*', i):
+                i = src.index('*/', i) + 2; continue
+            if stop_at_brace:
+                if c == '{':
+                    depth += 1
+                elif c == '}':
+                    if depth == 0:
+                        return i + 1
+                    depth -= 1
+            i += 1
+        return i
+
+    def scan_template(i):
+        buf = []
+        while True:
+            c = src[i]
+            if c == '\\':
+                buf.append(src[i + 1]); i += 2; continue
+            if c == '`':
+                out.append(''.join(buf)); return i + 1
+            if src.startswith('${', i):
+                out.append(''.join(buf)); buf = []
+                i = scan_code(i + 2, stop_at_brace=True); continue
+            buf.append(c); i += 1
+
+    scan_code(0)
+    return out
+
+
+def _json_strings(obj):
+    """Every key, string value and number (as text) in a JSON structure."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield str(k)
+            yield from _json_strings(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _json_strings(v)
+    elif obj is not None and not isinstance(obj, bool):
+        yield str(obj)
+
+
+def collect_page_characters(page_html):
+    """Return (all visible characters, characters drawn in Gelasio) for a finished page."""
+    sc = _PageScanner()
+    sc.feed(page_html)
+    texts = list(sc.text)
+    gelasio = list(sc.gelasio_text)
+    for script_type, src in sc.scripts:
+        if script_type == 'application/json':
+            data = json.loads(src)
+            texts.extend(_json_strings(data))
+            # The year display (Gelasio) shows every selectable start year.
+            m = data['metadata']
+            gelasio.extend(str(y) for y in range(m['minYear'], m['maxYear'] + 1))
+        else:
+            for lit in _js_string_literals(src):
+                # Markup inside JS strings is not visible text; entities are.
+                texts.append(html_lib.unescape(re.sub(r'<[^>]*>', ' ', lit)))
+    # Collapsible whitespace (newlines, tabs) renders as an ordinary space, which
+    # needs a glyph too; other characters (including non-breaking spaces) are kept.
+    def chars(strings):
+        return {(' ' if c in ' \t\r\n\f' else c) for t in strings for c in t}
+    visible, gelasio_chars = chars(texts), chars(gelasio)
+    # CSS text-transform (e.g. the uppercase legend title) can change letter case,
+    # so both cases of every scanned letter are required.
+    visible |= {v for c in visible for v in (c.upper(), c.lower()) if len(v) == 1}
+    return visible, gelasio_chars
+
+
+FONT_FILES = {
+    'gelasio_bold': os.path.join(FONTS_DIR, 'Gelasio', 'static', 'Gelasio-Bold.ttf'),
+    'inter_regular': os.path.join(FONTS_DIR, 'Inter', 'static', 'Inter_18pt-Regular.ttf'),
+    'inter_bold': os.path.join(FONTS_DIR, 'Inter', 'static', 'Inter_18pt-Bold.ttf'),
+}
+
+
+def build_fonts(page_html):
+    """Subset the fonts to the characters found on the page and verify that every
+    visible character is present in the subsets. Raises ValueError otherwise."""
+    visible, gelasio_chars = collect_page_characters(page_html)
+    charset_string = ''.join(sorted(visible))
+
+    for p in FONT_FILES.values():
         if not os.path.exists(p):
             raise FileNotFoundError(f"Required font file not found: {p}")
-
-    tt_g = TTFont(gelasio_bold_path)
-    tt_ir = TTFont(inter_reg_path)
-    tt_ib = TTFont(inter_bold_path)
-
-    cmap_g = set(tt_g.getBestCmap().keys())
-    cmap_ir = set(tt_ir.getBestCmap().keys())
-    cmap_ib = set(tt_ib.getBestCmap().keys())
-
-    missing_in_g = [c for c in charset_string if ord(c) not in cmap_g]
-    missing_in_ir = [c for c in charset_string if ord(c) not in cmap_ir]
-    missing_in_ib = [c for c in charset_string if ord(c) not in cmap_ib]
-
-    if missing_in_ir:
-        raise ValueError(f"Inter Regular is missing characters: {missing_in_ir}")
-    if missing_in_ib:
-        raise ValueError(f"Inter Bold is missing characters: {missing_in_ib}")
-
-    print(f"Font coverage check passed:")
-    print(f"  Total unique characters collected: {len(charset_string)}")
-    print(f"  Missing in Inter (Regular & Bold): None")
-    if missing_in_g:
-        print(f"  Note: Gelasio Bold lacks {len(missing_in_g)} non-heading chars (only used for headings): {missing_in_g[:5]}")
 
     def subset_font(path, keep_layout=False):
         options = subset.Options()
@@ -245,24 +345,39 @@ def prepare_cpi_data_and_fonts():
         buf = io.BytesIO()
         font.save(buf)
         data = buf.getvalue()
-        b64 = base64.b64encode(data).decode('ascii')
-        return len(data), b64
+        cmap = set(TTFont(io.BytesIO(data)).getBestCmap().keys())
+        return data, cmap
 
-    sz_g_b, b64_g_b = subset_font(gelasio_bold_path, keep_layout=False)
-    sz_i_r, b64_i_r = subset_font(inter_reg_path, keep_layout=True)
-    sz_i_b, b64_i_b = subset_font(inter_bold_path, keep_layout=True)
-
-    print(f"  Gelasio Bold subset size: {sz_g_b} bytes ({sz_g_b/1024:.1f} KB)")
-    print(f"  Inter Regular (with tnum) size: {sz_i_r} bytes ({sz_i_r/1024:.1f} KB)")
-    print(f"  Inter Bold (with tnum) size: {sz_i_b} bytes ({sz_i_b/1024:.1f} KB)")
-
-    fonts = {
-        'gelasio_bold': b64_g_b,
-        'inter_regular': b64_i_r,
-        'inter_bold': b64_i_b
+    results = {
+        'gelasio_bold': subset_font(FONT_FILES['gelasio_bold'], keep_layout=False),
+        'inter_regular': subset_font(FONT_FILES['inter_regular'], keep_layout=True),
+        'inter_bold': subset_font(FONT_FILES['inter_bold'], keep_layout=True),
     }
 
-    return payload, fonts
+    # Every visible character must be in both Inter subsets; every character drawn
+    # in Gelasio (title and year display) must be in the Gelasio subset.
+    required = {
+        'inter_regular': visible,
+        'inter_bold': visible,
+        'gelasio_bold': gelasio_chars,
+    }
+    errors = []
+    for key, chars in required.items():
+        missing = sorted(c for c in chars if ord(c) not in results[key][1])
+        if missing:
+            errors.append(f"{key} subset is missing {len(missing)} character(s): "
+                          + ', '.join(f"{c!r} U+{ord(c):04X}" for c in missing))
+    if errors:
+        raise ValueError("Font coverage check failed:\n  " + "\n  ".join(errors))
+
+    print("Font coverage check passed (characters scanned from the finished page):")
+    print(f"  Visible characters: {len(visible)} (all present in Inter Regular and Inter Bold subsets)")
+    print(f"  Gelasio characters: {len(gelasio_chars)} ({''.join(sorted(gelasio_chars))}) all present")
+    for key, (data, _) in results.items():
+        print(f"  {key} subset size: {len(data)} bytes ({len(data)/1024:.1f} KB)")
+
+    return {key: base64.b64encode(data).decode('ascii') for key, (data, _) in results.items()}
+
 
 def generate_index_html(payload, fonts):
     json_str = json.dumps(payload)
@@ -374,11 +489,12 @@ body {{
 }}
 
 .control-label {{
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.08em;
     color: #8C2216;
     text-transform: uppercase;
+    white-space: nowrap;
 }}
 
 .slider-group {{
@@ -397,7 +513,7 @@ body {{
     color: #BA2616;
 }}
 .endpoint-tag {{
-    font-size: 13px;
+    font-size: 14px;
     color: #7A7065;
     margin-left: auto;
 }}
@@ -452,7 +568,7 @@ body {{
     position: absolute;
     top: 0;
     transform: translateX(-50%);
-    font-size: 12.5px;
+    font-size: 13px;
     color: #8C8276;
     user-select: none;
     white-space: nowrap;
@@ -465,7 +581,7 @@ body {{
     margin-bottom: 10px;
 }}
 .chip-actions {{
-    font-size: 12.5px;
+    font-size: 14px;
 }}
 .btn-text {{
     background: none;
@@ -473,7 +589,7 @@ body {{
     color: #8C2216;
     font-weight: 600;
     cursor: pointer;
-    font-size: 12.5px;
+    font-size: 14px;
     padding: 2px 4px;
     font-family: inherit;
 }}
@@ -495,7 +611,7 @@ body {{
     gap: 7px;
 }}
 .chip {{
-    font-size: 13.5px;
+    font-size: 14px;
     padding: 6px 12px;
     min-height: 34px;
     border-radius: 3px;
@@ -530,17 +646,24 @@ body {{
     opacity: 0;
 }}
 
+/* Legend + table block: shrinks to the table's width (max 100%), legend left-aligned above */
+.heatmap-block {{
+    width: fit-content;
+    max-width: 100%;
+}}
+
 /* Legend Bar (Always Shown) */
 .legend-section {{
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
+    justify-content: flex-start;
+    gap: 8px 12px;
     margin-bottom: 12px;
     min-height: 32px;
 }}
 .legend-title {{
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     color: #554F47;
     text-transform: uppercase;
@@ -554,7 +677,7 @@ body {{
 }}
 .legend-step {{
     padding: 4px 9px;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     text-align: center;
     min-width: 62px;
@@ -564,26 +687,33 @@ body {{
 /* Heatmap Table Section */
 .table-scroll-wrapper {{
     overflow-x: auto;
+    width: fit-content;
+    max-width: 100%;
     border: 1px solid #E4DCD2;
     background: #FAF8F5;
     border-radius: 2px;
     -webkit-overflow-scrolling: touch;
 }}
 .cpi-table {{
+    /* Column widths: the 12-column view must fit at 1440px */
+    --cat-w: 248px;
+    --time-w: 75px;
+    --summary-w: 112px;
+    --row-h: 42px;
     width: max-content;
     min-width: 0;
     margin-right: auto;
     border-collapse: collapse;
-    font-size: 14.5px;
+    font-size: 16px;
     text-align: right;
 }}
 .cpi-table th {{
     background: #F3ECE4;
     color: #554E45;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.02em;
-    padding: 8px 8px;
+    padding: 8px 6px;
     border-bottom: 2px solid #D8CEC1;
 }}
 .cpi-table th.th-cat {{
@@ -592,15 +722,16 @@ body {{
     left: 0;
     background: #F3ECE4;
     z-index: 3;
-    width: 195px;
-    min-width: 195px;
-    max-width: 195px;
+    width: var(--cat-w);
+    min-width: var(--cat-w);
+    max-width: var(--cat-w);
+    padding-left: 12px;
     border-right: 1px solid #E4DCD2;
 }}
 .cpi-table th.th-time {{
-    width: 82px;
-    min-width: 82px;
-    max-width: 88px;
+    width: var(--time-w);
+    min-width: var(--time-w);
+    max-width: var(--time-w);
     white-space: normal;
     line-height: 1.2;
     text-align: center;
@@ -609,9 +740,9 @@ body {{
     border-left: 2px solid #C4BAAC;
     background: #ECE5DC;
     color: #2D251E;
-    width: 105px;
-    min-width: 105px;
-    max-width: 110px;
+    width: var(--summary-w);
+    min-width: var(--summary-w);
+    max-width: var(--summary-w);
     white-space: normal;
     line-height: 1.25;
     text-align: center;
@@ -622,11 +753,13 @@ body {{
 
 .cpi-table td {{
     padding: 0;
-    height: 40px;
+    /* Same height for every row; tall enough for a two-line name where names wrap (phones) */
+    height: var(--row-h);
+    vertical-align: middle;
     border-bottom: 1px solid #ECE5DC;
 }}
 .cell-inner {{
-    padding: 8px 8px;
+    padding: 8px 6px;
     height: 100%;
     display: flex;
     align-items: center;
@@ -639,16 +772,18 @@ body {{
     left: 0;
     background: #FAF8F5;
     z-index: 2;
-    width: 195px;
-    min-width: 195px;
-    max-width: 195px;
+    width: var(--cat-w);
+    min-width: var(--cat-w);
+    max-width: var(--cat-w);
     border-right: 1px solid #E8E0D5;
 }}
 .cell-cat .cat-wrapper {{
-    padding: 8px 12px;
+    padding: 6px 12px;
     color: #2D251E;
     white-space: normal;
     line-height: 1.25;
+    display: flex;
+    align-items: center;
 }}
 .row-all-items .cell-cat {{
     background: #F5EEE6;
@@ -663,9 +798,15 @@ body {{
 }}
 
 .cell-data {{
-    width: 82px;
-    min-width: 82px;
-    max-width: 88px;
+    width: var(--time-w);
+    min-width: var(--time-w);
+    max-width: var(--time-w);
+}}
+/* Few time columns (6 or fewer): let them widen */
+@media (min-width: 641px) {{
+    .cpi-table.few-cols {{
+        --time-w: 120px;
+    }}
 }}
 
 /* Fixed Colour Ramp Classes (WCAG AA Compliant >= 4.5:1) */
@@ -682,13 +823,13 @@ body {{
 .cell-summary {{
     border-left: 2px solid #C4BAAC;
     background: #FAF8F5;
-    width: 105px;
-    min-width: 105px;
-    max-width: 110px;
+    width: var(--summary-w);
+    min-width: var(--summary-w);
+    max-width: var(--summary-w);
 }}
 .summary-val {{
     font-weight: 700;
-    font-size: 14.5px;
+    font-size: 16px;
     color: #1F2421;
 }}
 
@@ -709,7 +850,7 @@ body {{
     margin-top: 14px;
 }}
 .note-item {{
-    font-size: 13.5px;
+    font-size: 14px;
     color: #6C6258;
     line-height: 1.5;
     margin-bottom: 4px;
@@ -723,7 +864,7 @@ body {{
     margin-top: 32px;
     padding-top: 20px;
     border-top: 1px solid #E6DFD4;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.55;
     color: #7A7065;
 }}
@@ -795,47 +936,43 @@ body {{
     .selected-year-display {{
         font-size: 20px;
     }}
+    .slider-header {{
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }}
     .endpoint-tag {{
-        font-size: 11.5px;
+        font-size: 13px;
     }}
     .slider-tick-label {{
-        font-size: 11px;
+        font-size: 13px;
     }}
     .legend-section {{
-        flex-wrap: wrap;
-        justify-content: flex-start;
         gap: 8px;
     }}
     .legend-bar {{
         flex-wrap: wrap;
     }}
     .legend-step {{
-        font-size: 11.5px;
+        font-size: 13px;
         min-width: 54px;
         padding: 3px 6px;
     }}
-    .cpi-table th.th-cat,
-    .cpi-table td.cell-cat {{
-        width: 130px;
-        min-width: 130px;
-        max-width: 130px;
+    .cpi-table {{
+        --cat-w: 136px;
+        --time-w: 76px;
+        --summary-w: 104px;
+        --row-h: 46px;
+    }}
+    .cpi-table th {{
+        font-size: 13px;
+    }}
+    .cpi-table th.th-cat {{
+        padding-left: 6px;
     }}
     .cell-cat .cat-wrapper {{
         padding: 6px 6px;
-        font-size: 12.5px;
+        font-size: 13px;
         line-height: 1.2;
-    }}
-    .cpi-table th.th-time,
-    .cpi-table td.cell-data {{
-        width: 76px;
-        min-width: 76px;
-        max-width: 76px;
-    }}
-    .cpi-table th.th-summary,
-    .cpi-table td.cell-summary {{
-        width: 90px;
-        min-width: 90px;
-        max-width: 90px;
     }}
     .cell-inner {{
         padding: 6px 6px;
@@ -904,6 +1041,7 @@ body {{
     </section>
 
     <section class="heatmap-section">
+      <div class="heatmap-block">
         <div class="legend-section" id="legend-section">
             <div class="legend-title" id="legend-title">Average price change per year</div>
             <div class="legend-bar" id="legend-bar">
@@ -928,6 +1066,7 @@ body {{
                 </tbody>
             </table>
         </div>
+      </div>
 
         <div id="info-banner-container"></div>
 
@@ -959,6 +1098,8 @@ body {{
     const benchmarkKey = cpiPayload.benchmark; // "All Items"
     const allCategories = cpiPayload.categories;
     const series = cpiPayload.series;
+    // Short display labels (rows and chips); tooltips keep the official names.
+    const displayLabel = (cat) => (cpiPayload.displayLabels && cpiPayload.displayLabels[cat]) || cat;
 
     // State
     let currentStartYear = parseInt(metadata.defaultYear, 10);
@@ -997,7 +1138,22 @@ body {{
             span.style.left = `calc(${{f * 100}}% + ${{ (0.5 - f) * thumbWidth }}px)`;
             sliderTicksContainer.appendChild(span);
         }});
+
+        // On narrow screens, hide labels that would collide with a neighbour.
+        // The first and last labels are always kept; others are dropped right to left.
+        const labels = [...sliderTicksContainer.children];
+        const minGap = 6;
+        let rightEdge = labels.length ? labels[labels.length - 1].getBoundingClientRect().left : 0;
+        for (let i = labels.length - 2; i >= 1; i--) {{
+            const r = labels[i].getBoundingClientRect();
+            if (r.right + minGap > rightEdge) {{
+                labels[i].remove();
+            }} else {{
+                rightEdge = r.left;
+            }}
+        }}
     }}
+    window.addEventListener('resize', renderSliderTicks);
 
     // -------------------------------------------------------------
     // TOOLTIP FLOATING SYSTEM (NEVER CLIPPED)
@@ -1048,14 +1204,17 @@ body {{
         globalTooltip.style.display = 'none';
     }}
 
-    // Global listeners for desktop and touch
-    document.addEventListener('mouseover', (e) => {{
+    // Global listeners. Hover open/close applies to mouse input only; touch and pen
+    // use the click handler below, so a tapped tooltip stays open until a tap elsewhere.
+    document.addEventListener('pointerover', (e) => {{
+        if (e.pointerType !== 'mouse') return;
         const trigger = e.target.closest('[data-tt-l1]');
         if (trigger) {{
             showTooltip(trigger);
         }}
     }});
-    document.addEventListener('mouseout', (e) => {{
+    document.addEventListener('pointerout', (e) => {{
+        if (e.pointerType !== 'mouse') return;
         const trigger = e.target.closest('[data-tt-l1]');
         if (trigger) {{
             hideTooltip();
@@ -1166,7 +1325,7 @@ body {{
                         <path d="M2.5 6.5l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                 </span>
-                <span class="chip-text">${{cat}}</span>
+                <span class="chip-text">${{displayLabel(cat)}}</span>
             `;
 
             const toggle = () => {{
@@ -1212,6 +1371,7 @@ body {{
         }});
         theadHtml += `<th class="th-summary" scope="col">Total change<br>since ${{currentStartYear}}</th>`;
         tableHeadRow.innerHTML = theadHtml;
+        document.getElementById('heatmap-table').classList.toggle('few-cols', columns.length <= 6);
 
         // 2. Compute category cumulative changes & sort
         const activeRows = [];
@@ -1259,7 +1419,7 @@ body {{
             const trClass = isBenchmark ? 'row-all-items' : 'row-category';
 
             let trHtml = `<tr class="${{trClass}}">`;
-            trHtml += `<td class="cell-cat"><div class="cat-wrapper">${{cat}}</div></td>`;
+            trHtml += `<td class="cell-cat"><div class="cat-wrapper">${{displayLabel(cat)}}</div></td>`;
 
             // Time column cells
             columns.forEach(col => {{
@@ -1370,12 +1530,19 @@ body {{
 </body>
 </html>'''
 
-    with open(INDEX_HTML_PATH, 'w', encoding='utf-8') as f:
-        f.write(html_template)
-    print(f"Generated standalone dashboard: {INDEX_HTML_PATH} ({os.path.getsize(INDEX_HTML_PATH)} bytes)")
+    return html_template
 
 if __name__ == '__main__':
     print("Executing offline CPI data preparation and dashboard generation...")
-    payload, fonts = prepare_cpi_data_and_fonts()
-    generate_index_html(payload, fonts)
+    payload = prepare_cpi_data()
+    # Pass 1: render the page without fonts, scan it for characters, subset fonts.
+    draft_html = generate_index_html(payload, {k: '' for k in FONT_FILES})
+    fonts = build_fonts(draft_html)
+    # Pass 2: render the final page with the fonts embedded.
+    page_html = generate_index_html(payload, fonts)
+    if collect_page_characters(page_html) != collect_page_characters(draft_html):
+        raise RuntimeError("Visible characters changed between the draft and final page.")
+    with open(INDEX_HTML_PATH, 'w', encoding='utf-8') as f:
+        f.write(page_html)
+    print(f"Generated standalone dashboard: {INDEX_HTML_PATH} ({os.path.getsize(INDEX_HTML_PATH)} bytes)")
     print("Done! Dashboard generated successfully.")
