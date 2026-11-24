@@ -245,7 +245,7 @@ def _js_string_literals(src):
             return chr(int(src[j + 2:j + 4], 16)), j + 4
         if c == '\r' and src[j + 2:j + 3] == '\n':
             return '', j + 3
-        if c in '\n\r  ':
+        if c in '\n\r\u2028\u2029':
             return '', j + 2
         return simple_escapes.get(c, c), j + 2
 
