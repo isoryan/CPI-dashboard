@@ -230,6 +230,24 @@ def _js_string_literals(src):
     """Return the text of every '...', "..." and `...` literal in JS source,
     including literals nested inside ${...} template expressions. Comments are skipped."""
     out, n = [], len(src)
+    simple_escapes = {'n': '\n', 't': '\t', 'r': '\r', 'b': '\b', 'f': '\f', 'v': '\v', '0': '\0'}
+
+    def read_escape(j):
+        """src[j] is a backslash. Return (decoded text, index after the escape).
+        Handles \\uXXXX, \\u{X...}, \\xXX, the single-letter escapes and line continuations."""
+        c = src[j + 1]
+        if c == 'u' and src[j + 2] == '{':
+            end = src.index('}', j + 3)
+            return chr(int(src[j + 3:end], 16)), end + 1
+        if c == 'u':
+            return chr(int(src[j + 2:j + 6], 16)), j + 6
+        if c == 'x':
+            return chr(int(src[j + 2:j + 4], 16)), j + 4
+        if c == '\r' and src[j + 2:j + 3] == '\n':
+            return '', j + 3
+        if c in '\n\r  ':
+            return '', j + 2
+        return simple_escapes.get(c, c), j + 2
 
     def scan_code(i, stop_at_brace=False):
         depth = 0
@@ -239,7 +257,8 @@ def _js_string_literals(src):
                 j, buf = i + 1, []
                 while src[j] != c:
                     if src[j] == '\\':
-                        buf.append(src[j + 1]); j += 2; continue
+                        ch, j = read_escape(j)
+                        buf.append(ch); continue
                     buf.append(src[j]); j += 1
                 out.append(''.join(buf)); i = j + 1; continue
             if c == '`':
@@ -263,7 +282,8 @@ def _js_string_literals(src):
         while True:
             c = src[i]
             if c == '\\':
-                buf.append(src[i + 1]); i += 2; continue
+                ch, i = read_escape(i)
+                buf.append(ch); continue
             if c == '`':
                 out.append(''.join(buf)); return i + 1
             if src.startswith('${', i):
@@ -431,9 +451,18 @@ body {{
     color: #1F2421;
     line-height: 1.45;
     padding: 24px 24px 48px 24px;
+    -webkit-font-smoothing: antialiased;
+}}
+
+/* Tabular figures only where numbers need to line up; ordinary text keeps normal spacing */
+.cpi-table,
+.legend-step,
+.slider-tick-label,
+.selected-year-display,
+.endpoint-tag,
+.tt-num {{
     font-feature-settings: "tnum" 1;
     font-variant-numeric: tabular-nums;
-    -webkit-font-smoothing: antialiased;
 }}
 
 .dashboard-card {{
@@ -1164,10 +1193,12 @@ body {{
         const l3 = targetEl.getAttribute('data-tt-l3');
         if (!l1) return;
 
+        // CPI index values (two decimals) in line 3 use tabular figures
+        const l3Html = l3.replace(/\\d+\\.\\d{{2}}/g, (m) => `<span class="tt-num">${{m}}</span>`);
         globalTooltip.innerHTML = `
             <div class="tt-line1">${{l1}}</div>
             <div class="tt-line2">${{l2}}</div>
-            <div class="tt-line3">${{l3}}</div>
+            <div class="tt-line3">${{l3Html}}</div>
         `;
         globalTooltip.style.display = 'block';
         globalTooltip.style.visibility = 'hidden';
@@ -1288,11 +1319,13 @@ body {{
         return Math.round(num * 10) / 10;
     }}
 
+    // Display only: negative values use a true minus sign (U+2212, not a hyphen) so
+    // negative and positive values have the same width. Colour steps are chosen from the number, not this string.
     function formatPercent(pctVal) {{
         const rounded = roundToOneDecimal(pctVal);
         if (Math.abs(rounded) < 0.05) return '0.0%';
-        const sign = rounded > 0 ? '+' : '';
-        return `${{sign}}${{rounded.toFixed(1)}}%`;
+        const sign = rounded > 0 ? '+' : '\\u2212';
+        return `${{sign}}${{Math.abs(rounded).toFixed(1)}}%`;
     }}
 
     function getColorClass(rate) {{
