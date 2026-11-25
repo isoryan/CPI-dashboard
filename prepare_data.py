@@ -165,10 +165,9 @@ def prepare_cpi_data():
         'overlapRange': overlap_range,
         'endpointTag': f"End: trailing 12 months ({latest_m_abbr} {latest_year})",
         'subtitle': f"Choose a start year and the categories to compare. Figures show how prices have changed from that year to the latest 12 months ({trailing_period_display}).",
-        'footnoteSubyear': "† Covers less than a year; shown as a yearly rate.",
+        'footnoteSubyear': "* Covers less than a year; shown as a yearly rate.",
         'overlapNote': overlap_note,
         'earlyDataNote': "Early figures for some categories are updated infrequently (for example, Information & Communication does not change until 1973), so early changes should be read as approximate.",
-        'footerText': f"Source: Singapore Department of Statistics, Consumer Price Index (CPI), 2024 as base year, monthly, via data.gov.sg (Singapore Open Data Licence). Data to {latest_month_display}. An index of 100 is the average price level in 2024. Long-run comparisons are approximate: the CPI tracks a fixed basket that is updated periodically, most recently rebased to 2024 = 100. The CPI measures average price changes and is not a cost-of-living index; individual experience will differ."
     }
 
     payload = {
@@ -757,6 +756,14 @@ body {{
     padding-left: 12px;
     border-right: 1px solid #E4DCD2;
 }}
+.cpi-table th .th-sub {{
+    display: block;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: #6C6258;
+    line-height: 1.3;
+}}
 .cpi-table th.th-time {{
     width: var(--time-w);
     min-width: var(--time-w);
@@ -839,6 +846,7 @@ body {{
 }}
 
 /* Fixed Colour Ramp Classes (WCAG AA Compliant >= 4.5:1) */
+.c-neg   {{ background-color: #D2E4F4; color: #1F2421; }}
 .c-grey  {{ background-color: #ECEEF0; color: #1F2421; }}
 .c-step1 {{ background-color: #FEE9D7; color: #1F2421; }}
 .c-step2 {{ background-color: #FDC59B; color: #1F2421; }}
@@ -896,6 +904,32 @@ body {{
     font-size: 14px;
     line-height: 1.55;
     color: #7A7065;
+}}
+.dashboard-footer p {{
+    margin-bottom: 10px;
+}}
+.dashboard-footer p:last-child {{
+    margin-bottom: 0;
+}}
+.dashboard-footer .footer-heading {{
+    font-weight: 700;
+    color: #554F47;
+    margin-bottom: 4px;
+}}
+.dashboard-footer a {{
+    color: #8C2216;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+}}
+.dashboard-footer a:hover {{
+    color: #BA2616;
+    text-decoration-thickness: 2px;
+}}
+.dashboard-footer a:focus-visible {{
+    outline: 2px solid #BA2616;
+    outline-offset: 2px;
+    border-radius: 2px;
 }}
 
 /* -------------------------------------------------------------
@@ -1074,7 +1108,8 @@ body {{
         <div class="legend-section" id="legend-section">
             <div class="legend-title" id="legend-title">Average price change per year</div>
             <div class="legend-bar" id="legend-bar">
-                <div class="legend-step c-grey"><span class="legend-label">≤0%</span></div>
+                <div class="legend-step c-neg"><span class="legend-label">&lt;0%</span></div>
+                <div class="legend-step c-grey"><span class="legend-label">0%</span></div>
                 <div class="legend-step c-step1"><span class="legend-label">0–2%</span></div>
                 <div class="legend-step c-step2"><span class="legend-label">2–4%</span></div>
                 <div class="legend-step c-step3"><span class="legend-label">4–6%</span></div>
@@ -1104,8 +1139,11 @@ body {{
         </div>
     </section>
 
-    <footer class="dashboard-footer">
-        <p id="footer-text">{meta['footerText']}</p>
+    <footer class="dashboard-footer" id="footer-text">
+        <p class="footer-heading">Notes:</p>
+        <p>An index of 100 is the average price level in 2024. All Items combines the categories according to how much households spend on each, so the largest categories (Housing &amp; Utilities, Food and Transport) count for the most. Long-run comparisons are approximate, as the basket of goods and services is updated every five years.</p>
+        <p>Contains information from <a href="https://data.gov.sg/datasets/d_bdaff844e3ef89d39fceb962ff8f0791/view" target="_blank" rel="noopener noreferrer">Consumer Price Index (CPI), 2024 As Base Year, Monthly</a>, accessed on 23 November 2026 from the Singapore Department of Statistics via data.gov.sg, which is made available under the terms of the <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener noreferrer">Singapore Open Data Licence version 1.0</a>.</p>
+        <p>Made by Ryan Tan with assistance from Claude Code. Code and design notes on GitHub.</p>
     </footer>
 </main>
 
@@ -1302,8 +1340,8 @@ body {{
                 col.dt = col.endYear - col.startYear;
                 col.isSubyear = false;
             }}
-            col.label = `${{col.startYear}}–${{col.endYear}}${{col.isSubyear ? '†' : ''}}`;
-            col.headerHtml = `${{col.startYear}}–<br>${{col.endYear}}${{col.isSubyear ? '†' : ''}}`;
+            col.label = `${{col.startYear}}–${{col.endYear}}${{col.isSubyear ? '*' : ''}}`;
+            col.headerHtml = `${{col.startYear}}–<br>${{col.endYear}}${{col.isSubyear ? '*' : ''}}`;
         }}
 
         return chosenCols;
@@ -1331,7 +1369,8 @@ body {{
     function getColorClass(rate) {{
         const pct = rate * 100;
         const rounded = roundToOneDecimal(pct);
-        if (rounded <= 0.0) return 'c-grey';
+        if (rounded < 0.0) return 'c-neg';   // displays as minus 0.1% or lower
+        if (rounded === 0.0) return 'c-grey'; // displays as 0.0%
         if (rounded <= 2.0) return 'c-step1';
         if (rounded <= 4.0) return 'c-step2';
         if (rounded <= 6.0) return 'c-step3';
@@ -1387,7 +1426,7 @@ body {{
         let hasSubyearColumn = false;
 
         // 1. Table Headers
-        let theadHtml = `<th class="th-cat" scope="col">Category</th>`;
+        let theadHtml = `<th class="th-cat" scope="col">Category<span class="th-sub">ranked by total change</span></th>`;
         columns.forEach(col => {{
             if (col.isSubyear) hasSubyearColumn = true;
             if (col.isFinal) {{
