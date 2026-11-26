@@ -1,9 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- The page styles both themes itself, so browsers must not auto-darken it -->
+<meta name="color-scheme" content="dark light">
 <title>Which everyday costs have risen fastest since a given year?</title>
+<script>
+// Dark is the default for every viewer. Apply a saved choice before first paint.
+(function () {
+    try {
+        var saved = localStorage.getItem('cpi-dashboard-theme');
+        if (saved === 'light' || saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', saved);
+        }
+    } catch (e) { /* storage unavailable: keep the default */ }
+})();
+</script>
 <style>
 /* -------------------------------------------------------------
    EMBEDDED OFL FONTS (WOFF, SUBSETTED)
@@ -40,10 +53,183 @@
     padding: 0;
 }
 
+/* -------------------------------------------------------------
+   THEME COLOURS. Every colour on the page comes from these variables.
+   Light theme = :root; dark theme (the default) = [data-theme="dark"].
+   ------------------------------------------------------------- */
+:root {
+    /* "only" stops Chrome's automatic dark mode from repainting the light theme */
+    color-scheme: only light;
+    /* Page, card and panels */
+    --page-bg: #F4EFEB;
+    --card-bg: #FAF8F5;
+    --card-border: #E6E0D6;
+    --card-shadow: rgba(45, 30, 20, 0.04);
+    --accent-bar: #BA2616;
+    --divider-header: #E8E2D8;
+    --divider-footer: #E6DFD4;
+    --panel-bg: #F4EFEB;
+    --panel-border: #E6DED4;
+    /* Text and accents */
+    --text-strong: #1F2421;
+    --text-body: #554F47;
+    --text-muted: #7A7065;
+    --text-tick: #8C8276;
+    --text-note: #6C6258;
+    --text-th: #554E45;
+    --text-cat: #2D251E;
+    --text-cat-row: #383129;
+    --text-chip: #4A4239;
+    --text-sep: #B5AB9E;
+    --accent: #BA2616;          /* large text and graphics only */
+    --accent-text: #8C2216;     /* small text */
+    --link-hover: #BA2616;
+    /* Controls */
+    --track: #DDD5C9;
+    --chip-bg: #FAF8F5;
+    --chip-border: #D9CBBF;
+    --chip-border-hover: #B89C8A;
+    --chip-active-bg: #F5EAE0;
+    --chip-active-border: #CFA48D;
+    --toggle-bg: #FAF8F5;
+    --toggle-border: #D9CBBF;
+    --toggle-icon: #8C2216;
+    --toggle-hover-bg: #F5EAE0;
+    --toggle-hover-border: #B89C8A;
+    /* Table */
+    --legend-border: #DDD5C8;
+    --table-border: #E4DCD2;
+    --cat-border: #E8E0D5;
+    --th-bg: #F3ECE4;
+    --th-border: #D8CEC1;
+    --th-summary-bg: #ECE5DC;
+    --summary-divider: #C4BAAC;
+    --row-border: #ECE5DC;
+    --allitems-bg: #F5EEE6;
+    --allitems-border: #9C9081;
+    /* Messages */
+    --banner-bg: #F7EFE6;
+    --banner-border: #E4D5C5;
+    --banner-text: #7A3D18;
+    /* Tooltip */
+    --tt-bg: #1A1F26;
+    --tt-ring: transparent;
+    --tt-shadow: rgba(0, 0, 0, 0.32);
+    --tt-line1: #F8FAFC;
+    --tt-line2: #FDBA74;
+    --tt-line3: #CBD5E1;
+    /* Heatmap bins: <0%, 0%, 0-2%, 2-4%, 4-6%, 6-8%, >8% */
+    --heat-neg-bg: #D2E4F4;  --heat-neg-text: #1F2421;
+    --heat-zero-bg: #ECEEF0; --heat-zero-text: #1F2421;
+    --heat-1-bg: #FEE9D7;    --heat-1-text: #1F2421;
+    --heat-2-bg: #FDC59B;    --heat-2-text: #1F2421;
+    --heat-3-bg: #F8965E;    --heat-3-text: #1F2421;
+    --heat-4-bg: #C8440A;    --heat-4-text: #FFFFFF;
+    --heat-5-bg: #A62113;    --heat-5-text: #FFFFFF;
+}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --page-bg: #191817;
+    --card-bg: #221F1D;
+    --card-border: #34302C;
+    --card-shadow: rgba(0, 0, 0, 0.35);
+    --accent-bar: #D5381F;
+    --divider-header: #3A3531;
+    --divider-footer: #3A3531;
+    --panel-bg: #2A2623;
+    --panel-border: #3A3531;
+    --text-strong: #F2EDE8;
+    --text-body: #C9C1B8;
+    --text-muted: #A39A90;
+    --text-tick: #9C9288;
+    --text-note: #A9A096;
+    --text-th: #CFC7BE;
+    --text-cat: #EDE7E1;
+    --text-cat-row: #E3DCD5;
+    --text-chip: #CFC7BE;
+    --text-sep: #6B625A;
+    --accent: #E5482B;          /* 3.8:1: large text and graphics only */
+    --accent-text: #F06A45;
+    --link-hover: #F06A45;      /* = --accent-text; hover shown by a thicker underline */
+    --track: #4A433D;
+    --chip-bg: #221F1D;
+    --chip-border: #5A4A40;
+    --chip-border-hover: #8A6A58;
+    --chip-active-bg: #2E2420;
+    --chip-active-border: #7A4A35;
+    --toggle-bg: #2A2623;
+    --toggle-border: #5A4A40;
+    --toggle-icon: #F06A45;
+    --toggle-hover-bg: #3A2C25;
+    --toggle-hover-border: #8A6A58;
+    --legend-border: #3A3531;
+    --table-border: #3A3531;
+    --cat-border: #3A3531;
+    --th-bg: #2A2623;
+    --th-border: #4A433D;
+    --th-summary-bg: #302B27;
+    --summary-divider: #5A524B;
+    --row-border: #322E2A;
+    --allitems-bg: #2A2623;
+    --allitems-border: #6B625A;
+    --banner-bg: #2E2420;
+    --banner-border: #5A4033;
+    --banner-text: #F0A57A;
+    --tt-bg: #2B2F35;
+    --tt-ring: #4A4F55;
+    --tt-shadow: rgba(0, 0, 0, 0.5);
+    --heat-neg-bg: #1F3347;  --heat-neg-text: #E6EEF6;
+    --heat-zero-bg: #2F2C29; --heat-zero-text: #EDE7E1;
+    --heat-1-bg: #47301C;    --heat-1-text: #F3EBE3;
+    --heat-2-bg: #683B16;    --heat-2-text: #FFF3E8;
+    --heat-3-bg: #A44A16;    --heat-3-text: #FFFFFF;
+    --heat-4-bg: #C8440A;    --heat-4-text: #FFFFFF;
+    --heat-5-bg: #A62113;    --heat-5-text: #FFFFFF;
+}
+
+/* Theme toggle (top-right of the card) */
+.theme-toggle {
+    position: absolute;
+    top: 30px;
+    right: 36px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--toggle-border);
+    background: var(--toggle-bg);
+    color: var(--toggle-icon);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.1s, border-color 0.1s;
+}
+.theme-toggle:hover {
+    background: var(--toggle-hover-bg);
+    border-color: var(--toggle-hover-border);
+}
+.theme-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.theme-toggle svg {
+    display: block;
+}
+/* Shows the theme a click switches to: moon in light mode, sun in dark mode */
+.theme-toggle .icon-sun {
+    display: none;
+}
+:root[data-theme="dark"] .theme-toggle .icon-sun {
+    display: block;
+}
+:root[data-theme="dark"] .theme-toggle .icon-moon {
+    display: none;
+}
+
 body {
-    background-color: #F4EFEB;
+    background-color: var(--page-bg);
     font-family: 'InterCustom', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    color: #1F2421;
+    color: var(--text-strong);
     line-height: 1.45;
     padding: 24px 24px 48px 24px;
     -webkit-font-smoothing: antialiased;
@@ -64,12 +250,12 @@ body {
     max-width: 1392px;
     width: 100%;
     margin: 0 auto;
-    background: #FAF8F5;
-    border: 1px solid #E6E0D6;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
     border-radius: 3px;
     padding: 32px 36px;
     position: relative;
-    box-shadow: 0 4px 20px rgba(45, 30, 20, 0.04);
+    box-shadow: 0 4px 20px var(--card-shadow);
 }
 
 .dashboard-card::before {
@@ -79,12 +265,12 @@ body {
     left: 0;
     right: 0;
     height: 3px;
-    background: #BA2616;
+    background: var(--accent-bar);
 }
 
 /* Header */
 .dashboard-header {
-    border-bottom: 1px solid #E8E2D8;
+    border-bottom: 1px solid var(--divider-header);
     padding-bottom: 20px;
     margin-bottom: 24px;
 }
@@ -93,20 +279,21 @@ body {
     font-size: 30px;
     font-weight: 700;
     line-height: 1.25;
-    color: #1F2421;
+    color: var(--text-strong);
     letter-spacing: -0.015em;
     margin-bottom: 8px;
+    padding-right: 44px; /* keeps the title clear of the theme toggle */
 }
 .subtitle {
     font-size: 16px;
-    color: #554F47;
+    color: var(--text-body);
     line-height: 1.45;
 }
 
 /* Controls Section */
 .controls-section {
-    background: #F4EFEB;
-    border: 1px solid #E6DED4;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
     padding: 20px 24px;
     border-radius: 4px;
     margin-bottom: 24px;
@@ -116,7 +303,7 @@ body {
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.08em;
-    color: #8C2216;
+    color: var(--accent-text);
     text-transform: uppercase;
     white-space: nowrap;
 }
@@ -134,11 +321,11 @@ body {
     font-family: 'GelasioCustom', Georgia, serif;
     font-size: 24px;
     font-weight: 700;
-    color: #BA2616;
+    color: var(--accent);
 }
 .endpoint-tag {
     font-size: 14px;
-    color: #7A7065;
+    color: var(--text-muted);
     margin-left: auto;
 }
 
@@ -149,9 +336,9 @@ body {
 
 .cpi-slider {
     width: 100%;
-    accent-color: #BA2616;
+    accent-color: var(--accent);
     height: 6px;
-    background: #DDD5C9;
+    background: var(--track);
     border-radius: 3px;
     cursor: pointer;
     outline: none;
@@ -165,7 +352,7 @@ body {
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #BA2616;
+    background: var(--accent);
     cursor: pointer;
     border: none;
 }
@@ -173,12 +360,12 @@ body {
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #BA2616;
+    background: var(--accent);
     border: none;
     cursor: pointer;
 }
 .cpi-slider:focus-visible {
-    outline: 2px solid #BA2616;
+    outline: 2px solid var(--accent);
     outline-offset: 3px;
 }
 
@@ -193,7 +380,7 @@ body {
     top: 0;
     transform: translateX(-50%);
     font-size: 13px;
-    color: #8C8276;
+    color: var(--text-tick);
     user-select: none;
     white-space: nowrap;
 }
@@ -210,7 +397,7 @@ body {
 .btn-text {
     background: none;
     border: none;
-    color: #8C2216;
+    color: var(--accent-text);
     font-weight: 600;
     cursor: pointer;
     font-size: 14px;
@@ -221,11 +408,11 @@ body {
     text-decoration: underline;
 }
 .btn-text:focus-visible {
-    outline: 2px solid #BA2616;
+    outline: 2px solid var(--accent);
     border-radius: 2px;
 }
 .action-sep {
-    color: #B5AB9E;
+    color: var(--text-sep);
     margin: 0 4px;
 }
 
@@ -239,9 +426,9 @@ body {
     padding: 6px 12px;
     min-height: 34px;
     border-radius: 3px;
-    border: 1px solid #D9CBBF;
-    background: #FAF8F5;
-    color: #4A4239;
+    border: 1px solid var(--chip-border);
+    background: var(--chip-bg);
+    color: var(--text-chip);
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -250,12 +437,12 @@ body {
     transition: background 0.1s, border-color 0.1s;
 }
 .chip:hover {
-    border-color: #B89C8A;
+    border-color: var(--chip-border-hover);
 }
 .chip-active {
-    background: #F5EAE0;
-    border-color: #CFA48D;
-    color: #8C2216;
+    background: var(--chip-active-bg);
+    border-color: var(--chip-active-border);
+    color: var(--accent-text);
     font-weight: 600;
 }
 .chip-check {
@@ -264,7 +451,7 @@ body {
     justify-content: center;
     width: 12px;
     height: 12px;
-    color: #BA2616;
+    color: var(--accent);
 }
 .chip:not(.chip-active) .chip-check {
     opacity: 0;
@@ -289,13 +476,13 @@ body {
 .legend-title {
     font-size: 13px;
     font-weight: 600;
-    color: #554F47;
+    color: var(--text-body);
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
 .legend-bar {
     display: flex;
-    border: 1px solid #DDD5C8;
+    border: 1px solid var(--legend-border);
     border-radius: 2px;
     overflow: hidden;
 }
@@ -313,8 +500,8 @@ body {
     overflow-x: auto;
     width: fit-content;
     max-width: 100%;
-    border: 1px solid #E4DCD2;
-    background: #FAF8F5;
+    border: 1px solid var(--table-border);
+    background: var(--card-bg);
     border-radius: 2px;
     -webkit-overflow-scrolling: touch;
 }
@@ -332,32 +519,32 @@ body {
     text-align: right;
 }
 .cpi-table th {
-    background: #F3ECE4;
-    color: #554E45;
+    background: var(--th-bg);
+    color: var(--text-th);
     font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.02em;
     padding: 8px 6px;
-    border-bottom: 2px solid #D8CEC1;
+    border-bottom: 2px solid var(--th-border);
 }
 .cpi-table th.th-cat {
     text-align: left;
     position: sticky;
     left: 0;
-    background: #F3ECE4;
+    background: var(--th-bg);
     z-index: 3;
     width: var(--cat-w);
     min-width: var(--cat-w);
     max-width: var(--cat-w);
     padding-left: 12px;
-    border-right: 1px solid #E4DCD2;
+    border-right: 1px solid var(--table-border);
 }
 .cpi-table th .th-sub {
     display: block;
     font-size: 13px;
     font-weight: 400;
     letter-spacing: 0;
-    color: #6C6258;
+    color: var(--text-note);
     line-height: 1.3;
 }
 .cpi-table th.th-time {
@@ -369,9 +556,9 @@ body {
     text-align: center;
 }
 .cpi-table th.th-summary {
-    border-left: 2px solid #C4BAAC;
-    background: #ECE5DC;
-    color: #2D251E;
+    border-left: 2px solid var(--summary-divider);
+    background: var(--th-summary-bg);
+    color: var(--text-cat);
     width: var(--summary-w);
     min-width: var(--summary-w);
     max-width: var(--summary-w);
@@ -388,7 +575,7 @@ body {
     /* Same height for every row; tall enough for a two-line name where names wrap (phones) */
     height: var(--row-h);
     vertical-align: middle;
-    border-bottom: 1px solid #ECE5DC;
+    border-bottom: 1px solid var(--row-border);
 }
 .cell-inner {
     padding: 8px 6px;
@@ -402,31 +589,31 @@ body {
     text-align: left;
     position: sticky;
     left: 0;
-    background: #FAF8F5;
+    background: var(--card-bg);
     z-index: 2;
     width: var(--cat-w);
     min-width: var(--cat-w);
     max-width: var(--cat-w);
-    border-right: 1px solid #E8E0D5;
+    border-right: 1px solid var(--cat-border);
 }
 .cell-cat .cat-wrapper {
     padding: 6px 12px;
-    color: #2D251E;
+    color: var(--text-cat);
     white-space: normal;
     line-height: 1.25;
     display: flex;
     align-items: center;
 }
 .row-all-items .cell-cat {
-    background: #F5EEE6;
+    background: var(--allitems-bg);
     font-weight: 700;
 }
 .row-all-items td {
-    border-bottom: 2px solid #9C9081;
+    border-bottom: 2px solid var(--allitems-border);
 }
 .row-category .cell-cat .cat-wrapper {
     font-weight: 500;
-    color: #383129;
+    color: var(--text-cat-row);
 }
 
 .cell-data {
@@ -442,20 +629,20 @@ body {
 }
 
 /* Fixed Colour Ramp Classes (WCAG AA Compliant >= 4.5:1) */
-.c-neg   { background-color: #D2E4F4; color: #1F2421; }
-.c-grey  { background-color: #ECEEF0; color: #1F2421; }
-.c-step1 { background-color: #FEE9D7; color: #1F2421; }
-.c-step2 { background-color: #FDC59B; color: #1F2421; }
-.c-step3 { background-color: #F8965E; color: #1F2421; }
-.c-step4 { background-color: #C8440A; color: #FFFFFF; }
-.c-step5 { background-color: #A62113; color: #FFFFFF; }
+.c-neg   { background-color: var(--heat-neg-bg); color: var(--heat-neg-text); }
+.c-grey  { background-color: var(--heat-zero-bg); color: var(--heat-zero-text); }
+.c-step1 { background-color: var(--heat-1-bg); color: var(--heat-1-text); }
+.c-step2 { background-color: var(--heat-2-bg); color: var(--heat-2-text); }
+.c-step3 { background-color: var(--heat-3-bg); color: var(--heat-3-text); }
+.c-step4 { background-color: var(--heat-4-bg); color: var(--heat-4-text); }
+.c-step5 { background-color: var(--heat-5-bg); color: var(--heat-5-text); }
 
 .cell-val {
     font-weight: 600;
 }
 .cell-summary {
-    border-left: 2px solid #C4BAAC;
-    background: #FAF8F5;
+    border-left: 2px solid var(--summary-divider);
+    background: var(--card-bg);
     width: var(--summary-w);
     min-width: var(--summary-w);
     max-width: var(--summary-w);
@@ -463,18 +650,18 @@ body {
 .summary-val {
     font-weight: 700;
     font-size: 16px;
-    color: #1F2421;
+    color: var(--text-strong);
 }
 
 /* Empty / No-Category State */
 .info-banner {
-    background: #F7EFE6;
-    border: 1px solid #E4D5C5;
+    background: var(--banner-bg);
+    border: 1px solid var(--banner-border);
     padding: 14px 18px;
     border-radius: 4px;
     margin-top: 14px;
     font-size: 14px;
-    color: #7A3D18;
+    color: var(--banner-text);
     font-weight: 500;
 }
 
@@ -484,7 +671,7 @@ body {
 }
 .note-item {
     font-size: 14px;
-    color: #6C6258;
+    color: var(--text-note);
     line-height: 1.5;
     margin-bottom: 4px;
 }
@@ -496,10 +683,10 @@ body {
 .dashboard-footer {
     margin-top: 32px;
     padding-top: 20px;
-    border-top: 1px solid #E6DFD4;
+    border-top: 1px solid var(--divider-footer);
     font-size: 14px;
     line-height: 1.55;
-    color: #7A7065;
+    color: var(--text-muted);
 }
 .dashboard-footer p {
     margin-bottom: 10px;
@@ -509,21 +696,21 @@ body {
 }
 .dashboard-footer .footer-heading {
     font-weight: 700;
-    color: #554F47;
+    color: var(--text-body);
     margin-bottom: 4px;
 }
 .dashboard-footer a {
-    color: #8C2216;
+    color: var(--accent-text);
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 2px;
 }
 .dashboard-footer a:hover {
-    color: #BA2616;
+    color: var(--link-hover);
     text-decoration-thickness: 2px;
 }
 .dashboard-footer a:focus-visible {
-    outline: 2px solid #BA2616;
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
     border-radius: 2px;
 }
@@ -540,9 +727,9 @@ body {
     line-height: 1.35;
     padding: 9px 14px;
     border-radius: 5px;
-    background: #1A1F26;
-    color: #F8FAFC;
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32);
+    background: var(--tt-bg);
+    color: var(--tt-line1);
+    box-shadow: 0 0 0 1px var(--tt-ring), 0 4px 18px var(--tt-shadow);
     display: none;
     text-align: left;
     white-space: normal;
@@ -554,18 +741,18 @@ body {
 .tt-line1 {
     font-size: 15px;
     font-weight: 600;
-    color: #F8FAFC;
+    color: var(--tt-line1);
     margin-bottom: 3px;
     white-space: nowrap; /* Stays on one line on desktop */
 }
 .tt-line2 {
     font-size: 14.5px;
-    color: #FDBA74;
+    color: var(--tt-line2);
     margin-bottom: 3px;
 }
 .tt-line3 {
     font-size: 14px;
-    color: #CBD5E1;
+    color: var(--tt-line3);
 }
 
 /* -------------------------------------------------------------
@@ -585,6 +772,10 @@ body {
     }
     .main-title {
         font-size: 24px;
+    }
+    .theme-toggle {
+        top: 18px;
+        right: 14px;
     }
     .subtitle {
         font-size: 15px;
@@ -659,6 +850,15 @@ body {
 <body>
 
 <main class="dashboard-card">
+    <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to light theme">
+        <svg class="icon-sun" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+            <circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M10 1.8v2.2M10 16v2.2M1.8 10h2.2M16 10h2.2M4.2 4.2l1.6 1.6M14.2 14.2l1.6 1.6M4.2 15.8l1.6-1.6M14.2 5.8l1.6-1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+            <path d="M16.5 12.3A7 7 0 0 1 7.7 3.5a7 7 0 1 0 8.8 8.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>
+    </button>
     <header class="dashboard-header">
         <h1 class="main-title">Which everyday costs have risen fastest since a given year?</h1>
         <p class="subtitle" id="dashboard-subtitle">Choose a start year and the categories to compare. Figures show how prices have changed from that year to the latest 12 months (Nov 2025 to Oct 2026).</p>
@@ -780,6 +980,27 @@ body {
     const infoBannerContainer = document.getElementById('info-banner-container');
     const tableNotesContainer = document.getElementById('table-notes-container');
     const globalTooltip = document.getElementById('global-tooltip');
+    const themeToggle = document.getElementById('theme-toggle');
+
+    // -------------------------------------------------------------
+    // THEME TOGGLE (dark by default; the viewer's choice is remembered)
+    // -------------------------------------------------------------
+    function currentTheme() {
+        return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    }
+    function syncThemeToggle() {
+        const next = currentTheme() === 'dark' ? 'light' : 'dark';
+        themeToggle.setAttribute('aria-label', `Switch to ${next} theme`);
+    }
+    themeToggle.addEventListener('click', () => {
+        const next = currentTheme() === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try {
+            localStorage.setItem('cpi-dashboard-theme', next);
+        } catch (e) { /* storage unavailable: the choice lasts for this visit only */ }
+        syncThemeToggle();
+    });
+    syncThemeToggle();
 
     // -------------------------------------------------------------
     // SLIDER TICK PLACEMENT AT TRUE THUMB POSITIONS
