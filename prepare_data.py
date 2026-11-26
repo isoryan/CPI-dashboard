@@ -544,17 +544,17 @@ def generate_index_html(payload, fonts):
     --panel-border: #3A3531;
     --text-strong: #F2EDE8;
     --text-body: #C9C1B8;
-    --text-muted: #A39A90;
-    --text-tick: #9C9288;
-    --text-note: #A9A096;
+    --text-muted: #C9C1B8;      /* = --text-body */
+    --text-tick: #C9C1B8;       /* = --text-body */
+    --text-note: #C9C1B8;       /* = --text-body */
     --text-th: #CFC7BE;
     --text-cat: #EDE7E1;
     --text-cat-row: #E3DCD5;
     --text-chip: #CFC7BE;
     --text-sep: #6B625A;
     --accent: #E5482B;          /* 3.8:1: large text and graphics only */
-    --accent-text: #F06A45;
-    --link-hover: #F06A45;      /* = --accent-text; hover shown by a thicker underline */
+    --accent-text: #FF8A5C;
+    --link-hover: #FF8A5C;      /* = --accent-text; hover shown by a thicker underline */
     --track: #4A433D;
     --chip-bg: #221F1D;
     --chip-border: #5A4A40;
@@ -563,7 +563,7 @@ def generate_index_html(payload, fonts):
     --chip-active-border: #7A4A35;
     --toggle-bg: #2A2623;
     --toggle-border: #5A4A40;
-    --toggle-icon: #F06A45;
+    --toggle-icon: #FF8A5C;     /* = --accent-text */
     --toggle-hover-bg: #3A2C25;
     --toggle-hover-border: #8A6A58;
     --legend-border: #3A3531;
@@ -582,7 +582,7 @@ def generate_index_html(payload, fonts):
     --tt-bg: #2B2F35;
     --tt-ring: #4A4F55;
     --tt-shadow: rgba(0, 0, 0, 0.5);
-    --heat-neg-bg: #1F3347;  --heat-neg-text: #E6EEF6;
+    --heat-neg-bg: #2C5A88;  --heat-neg-text: #FFFFFF;
     --heat-zero-bg: #2F2C29; --heat-zero-text: #EDE7E1;
     --heat-1-bg: #47301C;    --heat-1-text: #F3EBE3;
     --heat-2-bg: #683B16;    --heat-2-text: #FFF3E8;
