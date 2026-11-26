@@ -529,7 +529,7 @@ def generate_index_html(payload, fonts):
     --heat-2-bg: #FDC59B;    --heat-2-text: #1F2421;
     --heat-3-bg: #F8965E;    --heat-3-text: #1F2421;
     --heat-4-bg: #C8440A;    --heat-4-text: #FFFFFF;
-    --heat-5-bg: #A62113;    --heat-5-text: #FFFFFF;
+    --heat-5-bg: #7F1D1D;    --heat-5-text: #FFFFFF;
 }}
 :root[data-theme="dark"] {{
     color-scheme: dark;
