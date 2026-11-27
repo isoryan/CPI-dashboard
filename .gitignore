@@ -1,0 +1,14 @@
+# Unused fonts: ignore everything in fonts, then allow back the files the script needs
+fonts/**
+!fonts/**/
+!fonts/Gelasio/OFL.txt
+!fonts/Gelasio/static/Gelasio-Bold.ttf
+!fonts/Inter/OFL.txt
+!fonts/Inter/static/Inter_18pt-Regular.ttf
+!fonts/Inter/static/Inter_18pt-Bold.ttf
+
+# Python cache files
+__pycache__/
+
+# Personal working files
+_working/
