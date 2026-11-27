@@ -32,8 +32,6 @@ It is built for anyone curious about the cost of living in Singapore who wants a
 | 1966–2013 | 5 years |
 | 1961–1965 | 10 years |
 
-**The last time column is different.** Every other time column runs from one calendar year to another, so its length is simply the number of years between them. The last time column, just before Total change, runs from a calendar year to the latest 12 months, which do not line up with a calendar year. Its length is measured from the middle of the year the column starts in to the middle of the latest 12-month period. (For example, a column labelled 2023–2026 is measured from 1 July 2023.) When this comes to less than a year, as it does in the 1-year view, the column header is marked with an asterisk, and a note explains that the figure is shown as a yearly rate.
-
 ## Key design decisions
 
 - **One question as the title.** The dashboard is framed around a single question, "Which everyday costs have risen fastest since a given year?", and every control serves it: a start year and a set of categories.
@@ -47,7 +45,7 @@ It is built for anyone curious about the cost of living in Singapore who wants a
 
 ## Verification
 
-- **Reference values.** Before the build, total changes from 2021 to the latest 12 months (data to September 2026 at the time) were worked out for All Items, Food, and Housing & Utilities. The dashboard's figures matched all three to one decimal place.
+- **Reference values.** Before the build, total changes from 2021 to the latest 12 months (data to October 2026 at the time) were worked out for All Items, Food, and Housing & Utilities. The dashboard's figures matched all three to one decimal place.
 - **Edge cases.** Checked by hand: start year 2025 (a single column shorter than a year), all categories cleared (only All Items shown, with a prompt to select a category), a single category selected, and start years before 1983 (early-data note shown).
 - **Data checks.** The preparation script stops with an error if All Items or any of the ten categories is missing or duplicated, if any monthly value is missing or blank, or if any year has fewer than 12 months.
 - **Font check.** The script confirms that every character shown on the page exists in the embedded fonts, so no text falls back to a different font.
@@ -84,7 +82,7 @@ This dashboard was built with AI tools:
 
 - **Claude (chat)** helped me plan the dashboard, draft the prompts for the coding agent, and review each set of code changes before I accepted them.
 - **Claude Code** wrote the code: the data preparation script and the dashboard itself. The build began with a written plan and three visual directions as mock-ups, which I reviewed before any code was written.
-- I set the requirements (the question, the calculations, the edge cases, and the reference values to check against), chose the design direction, and tested the result.
+- I set the requirements (including the question, calculations, edge cases, and reference values to check against), chose the design direction, and tested the result.
 
 ## Author
 
