@@ -11,7 +11,7 @@ It is built for anyone curious about the cost of living in Singapore who wants a
 ## How to use
 
 - **Choose a start year** with the slider at the top (arrow keys also work once the slider is selected). The comparison always ends at the latest 12 months of data.
-- **Choose categories** with the chips. *Select all* and *Clear all* reset them in one click. All Items always stays at the top of the table as the benchmark.
+- **Choose categories** with the buttons. *Select all* and *Clear all* reset them in one click. All Items always stays at the top of the table as the benchmark.
 - **Read the heatmap.** Each cell shows the average price change per year over that period. Rises are shaded in warm colours and falls in blue. The far-right column shows the total change since the start year. Categories are ranked by total change, highest first.
 - **Hover over any cell** for details: the period, the yearly rate, and the two CPI values being compared. Hovering over a total-change cell also shows the equivalent average rate per year.
 - **Switch between dark and light mode** with the button in the top-right corner. The choice is remembered on your next visit.
@@ -32,14 +32,14 @@ It is built for anyone curious about the cost of living in Singapore who wants a
 | 1966–2013 | 5 years |
 | 1961–1965 | 10 years |
 
-**The last time column is different.** Every other time column runs from one calendar year to another, so its length is simply the number of years between them. The last time column, just before Total change, runs from a calendar year to the latest 12 months, which do not line up with a calendar year. Its length is measured from the middle of the start year (1 July) to the middle of the latest 12-month period. When this comes to less than a year, as it does in the 1-year view, the column header is marked with an asterisk, and a note explains that the figure is shown as a yearly rate.
+**The last time column is different.** Every other time column runs from one calendar year to another, so its length is simply the number of years between them. The last time column, just before Total change, runs from a calendar year to the latest 12 months, which do not line up with a calendar year. Its length is measured from the middle of the year the column starts in to the middle of the latest 12-month period. (For example, a column labelled 2023–2026 is measured from 1 July 2023.) When this comes to less than a year, as it does in the 1-year view, the column header is marked with an asterisk, and a note explains that the figure is shown as a yearly rate.
 
 ## Key design decisions
 
-- **One question as the title.** The dashboard is framed around a single question, and every control serves it: a start year and a set of categories.
+- **One question as the title.** The dashboard is framed around a single question, "Which everyday costs have risen fastest since a given year?", and every control serves it: a start year and a set of categories.
 - **A heatmap rather than line charts.** A grid lets readers compare categories (down the rows) and periods (across the columns) at the same time, and spot which category drove inflation in which period.
 - **All Items pinned as a benchmark.** Overall inflation always sits above a divider at the top, so each category can be judged against it, whichever categories are selected.
-- **Categories in SingStat's official order.** The category chips follow the order of SingStat's CPI classification, not alphabetical order, so they match how the data is published. The table rows, by contrast, are ranked by total change.
+- **Categories in SingStat's official order.** The category buttons follow the order of SingStat's CPI classification, not alphabetical order, so they match how the data is published. The table rows, by contrast, are ranked by total change.
 - **A fixed colour scale.** The colour bands (below 0%, 0%, then 2-point steps up to above 8%) stay the same whatever the start year, so colours mean the same thing in every view. Falls are shown in blue, a different hue from rises, so they stand out rather than looking like small increases.
 - **The total-change column is not shaded.** It measures something different from the yearly rates, so it stays plain to avoid being read on the same colour scale.
 - **Notes that appear only when needed.** Context appears beneath the table only when it applies: the asterisk note for a column shorter than a year, an overlap note when the start year is 2025, and a caution about early data when the start year is before 1983.
@@ -49,7 +49,7 @@ It is built for anyone curious about the cost of living in Singapore who wants a
 
 - **Reference values.** Before the build, total changes from 2021 to the latest 12 months (data to September 2026 at the time) were worked out for All Items, Food, and Housing & Utilities. The dashboard's figures matched all three to one decimal place.
 - **Edge cases.** Checked by hand: start year 2025 (a single column shorter than a year), all categories cleared (only All Items shown, with a prompt to select a category), a single category selected, and start years before 1983 (early-data note shown).
-- **Data checks.** The preparation script stops with an error if any of the 11 rows is missing or duplicated, if any monthly value is missing or blank, or if any year has fewer than 12 months.
+- **Data checks.** The preparation script stops with an error if All Items or any of the ten categories is missing or duplicated, if any monthly value is missing or blank, or if any year has fewer than 12 months.
 - **Font check.** The script confirms that every character shown on the page exists in the embedded fonts, so no text falls back to a different font.
 
 ## Data
@@ -80,7 +80,7 @@ The dashboard can be refreshed when SingStat releases new monthly figures:
 
 ## AI assistance
 
-This dashboard was built with AI coding agents:
+This dashboard was built with AI tools:
 
 - **Claude (chat)** helped me plan the dashboard, draft the prompts for the coding agent, and review each set of code changes before I accepted them.
 - **Claude Code** wrote the code: the data preparation script and the dashboard itself. The build began with a written plan and three visual directions as mock-ups, which I reviewed before any code was written.
@@ -88,4 +88,4 @@ This dashboard was built with AI coding agents:
 
 ## Author
 
-**Ryan Tan**
+Ryan Tan · ryantan5577@gmail.com
