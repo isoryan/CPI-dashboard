@@ -1344,7 +1344,7 @@ body {{
         <p class="footer-heading">Notes:</p>
         <p>An index of 100 is the average price level in 2024. All Items combines the categories according to how much households spend on each, so the largest categories (Housing &amp; Utilities, Food and Transport) count for the most. Long-run comparisons are approximate, as the basket of goods and services is updated every five years.</p>
         <p>Contains information from <a href="https://data.gov.sg/datasets/d_bdaff844e3ef89d39fceb962ff8f0791/view" target="_blank" rel="noopener noreferrer">Consumer Price Index (CPI), 2024 As Base Year, Monthly</a>, accessed on 23 November 2026 from the Singapore Department of Statistics via data.gov.sg, which is made available under the terms of the <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener noreferrer">Singapore Open Data Licence version 1.0</a>.</p>
-        <p>Made by Ryan Tan with assistance from Claude Code. Code and design notes on GitHub.</p>
+        <p>Made by Ryan Tan with AI assistance. Code and design notes on GitHub.</p>
     </footer>
 </main>
 
