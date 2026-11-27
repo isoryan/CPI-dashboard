@@ -537,7 +537,7 @@ def generate_index_html(payload, fonts):
     --card-bg: #221F1D;
     --card-border: #34302C;
     --card-shadow: rgba(0, 0, 0, 0.35);
-    --accent-bar: #D5381F;
+    --accent-bar: #C2404F;
     --divider-header: #3A3531;
     --divider-footer: #3A3531;
     --panel-bg: #2A2623;
@@ -552,20 +552,20 @@ def generate_index_html(payload, fonts):
     --text-cat-row: #E3DCD5;
     --text-chip: #CFC7BE;
     --text-sep: #6B625A;
-    --accent: #FF8A5C;          /* = --accent-text */
-    --accent-text: #FF8A5C;
-    --link-hover: #FF8A5C;      /* = --accent-text; hover shown by a thicker underline */
+    --accent: #F0848E;          /* = --accent-text */
+    --accent-text: #F0848E;
+    --link-hover: #F0848E;      /* = --accent-text; hover shown by a thicker underline */
     --track: #4A433D;
     --chip-bg: #221F1D;
-    --chip-border: #5A4A40;
-    --chip-border-hover: #8A6A58;
-    --chip-active-bg: #2E2420;
-    --chip-active-border: #7A4A35;
+    --chip-border: #5A4044;
+    --chip-border-hover: #8A5A62;
+    --chip-active-bg: #2E2224;
+    --chip-active-border: #7A3F48;
     --toggle-bg: #2A2623;
-    --toggle-border: #5A4A40;
-    --toggle-icon: #FF8A5C;     /* = --accent-text */
-    --toggle-hover-bg: #3A2C25;
-    --toggle-hover-border: #8A6A58;
+    --toggle-border: #5A4044;
+    --toggle-icon: #F0848E;     /* = --accent-text */
+    --toggle-hover-bg: #3A2A2D;
+    --toggle-hover-border: #8A5A62;
     --legend-border: #3A3531;
     --table-border: #3A3531;
     --cat-border: #3A3531;
@@ -576,12 +576,13 @@ def generate_index_html(payload, fonts):
     --row-border: #322E2A;
     --allitems-bg: #2A2623;
     --allitems-border: #6B625A;
-    --banner-bg: #2E2420;
-    --banner-border: #5A4033;
-    --banner-text: #F0A57A;
+    --banner-bg: #2E2224;
+    --banner-border: #5A3A40;
+    --banner-text: #F4A6AE;
     --tt-bg: #2B2F35;
     --tt-ring: #4A4F55;
     --tt-shadow: rgba(0, 0, 0, 0.5);
+    --tt-line2: #F9A8B0;
     --heat-neg-bg: #3A5570;  --heat-neg-text: #FFFFFF;
     --heat-zero-bg: #2F2C29; --heat-zero-text: #EDE7E1;
     --heat-1-bg: #48302F;    --heat-1-text: #F3EBE3;
