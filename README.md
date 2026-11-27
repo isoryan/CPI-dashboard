@@ -75,7 +75,7 @@ The dashboard can be refreshed when SingStat releases new monthly figures:
 1. Download the latest CSV from the data.gov.sg page above and save it as `CPI_data.csv`, replacing the old file.
 2. Install the requirements (`pip install -r requirements.txt`; needs Python with pandas and fontTools).
 3. Update the access date in the footer text in `prepare_data.py`.
-4. Run `python prepare_data.py`. The script checks the data, detects the latest month, moves the 12-month window forward, recalculates everything and rebuilds `index.html`.
+4. Run `python prepare_data.py`. The script checks the data, detects the latest month, moves the 12-month window forward, recalculates everything, and rebuilds `index.html`.
 5. Open `index.html` in a browser to check the result. No web server or build step is needed.
 
 ## AI assistance
@@ -84,7 +84,7 @@ This dashboard was built with AI tools:
 
 - **Claude (chat)** helped me plan the dashboard, draft the prompts for the coding agent, and review each set of code changes before I accepted them.
 - **Claude Code** wrote the code: the data preparation script and the dashboard itself. The build began with a written plan and three visual directions as mock-ups, which I reviewed before any code was written.
-- I set the requirements (the question, the calculations, the edge cases and the reference values to check against), chose the design direction, and tested the result.
+- I set the requirements (the question, the calculations, the edge cases, and the reference values to check against), chose the design direction, and tested the result.
 
 ## Author
 
