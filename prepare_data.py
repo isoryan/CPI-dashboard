@@ -827,7 +827,7 @@ body {{
     gap: 7px;
 }}
 .chip {{
-    font-size: 14px;
+    font-size: 15px;
     padding: 6px 12px;
     min-height: 34px;
     border-radius: 3px;
